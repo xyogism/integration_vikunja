@@ -1,0 +1,15 @@
+.code-workspace
+.DS_Store
+.idea/
+.vscode/
+.*.sw*
+node_modules
+/vendor/
+/tests/.phpunit.result.cache
+.php-cs-fixer.cache
+/vendor-bin/**/vendor/
+/test-results/
+/playwright-report/
+/.phpunit.cache
+/vikunja-files/
+/.e2e/

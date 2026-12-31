@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 xela sioul and integration_vikunja contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+name: PHPUnit
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  phpunit:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php-versions: ['8.3', '8.4']
+    name: phpunit ${{ matrix.php-versions }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-versions }}
+          coverage: none
+          tools: composer:v2
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+      - name: Run unit tests
+        run: composer run test:unit

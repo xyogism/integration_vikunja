@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: 2026 xela sioul and integration_vikunja contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+name: Lint php
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  php-lint:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php-versions: ['8.2', '8.3', '8.4']
+    name: php-lint ${{ matrix.php-versions }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-versions }}
+          coverage: none
+      - name: Lint
+        run: composer run lint

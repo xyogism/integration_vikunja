@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: 2026 xela sioul and integration_vikunja contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+name: Static analysis
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  psalm:
+    runs-on: ubuntu-latest
+    name: psalm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer:v2
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+      - name: Psalm
+        run: composer run psalm -- --threads=1 --monochrome --no-progress

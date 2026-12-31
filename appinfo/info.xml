@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<!--
+  - SPDX-FileCopyrightText: 2026 xela sioul and integration_vikunja contributors
+  - SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+<info>
+    <id>integration_vikunja</id>
+    <name>Vikunja integration</name>
+    <summary>Read-only Vikunja tasks in the Nextcloud dashboard, search, and calendar</summary>
+    <description><![CDATA[Vikunja integration brings your self-hosted Vikunja tasks into Nextcloud.
+
+* A dashboard widget lists open tasks, grouped as overdue, due soon, and other open tasks. Each task links back to Vikunja.
+* Unified search finds Vikunja tasks and projects from the Nextcloud search bar.
+* Tasks with a due date, start date, or end date appear in a read-only Nextcloud calendar.
+* Link previews show a short summary when you paste a Vikunja task URL.
+
+This first release never writes to Vikunja. Each user stores a Vikunja API token; the token is encrypted at rest and is never sent back to the browser after it is saved.]]></description>
+    <version>1.0.0</version>
+    <licence>agpl</licence>
+    <author>xela sioul</author>
+    <namespace>Vikunja</namespace>
+    <documentation>
+        <user>https://github.com/xyogism/integration_vikunja</user>
+        <developer>https://github.com/xyogism/integration_vikunja</developer>
+    </documentation>
+    <category>integration</category>
+    <category>dashboard</category>
+    <category>search</category>
+    <website>https://github.com/xyogism/integration_vikunja</website>
+    <bugs>https://github.com/xyogism/integration_vikunja/issues</bugs>
+    <screenshot>https://github.com/xyogism/integration_vikunja/raw/main/img/screenshot-dashboard.png</screenshot>
+    <screenshot>https://github.com/xyogism/integration_vikunja/raw/main/img/screenshot-search.png</screenshot>
+    <screenshot>https://github.com/xyogism/integration_vikunja/raw/main/img/screenshot-calendar.png</screenshot>
+    <screenshot>https://github.com/xyogism/integration_vikunja/raw/main/img/screenshot-settings.png</screenshot>
+    <dependencies>
+        <php min-version="8.2"/>
+        <nextcloud min-version="32" max-version="36"/>
+    </dependencies>
+    <settings>
+        <admin>OCA\Vikunja\Settings\Admin</admin>
+        <admin-section>OCA\Vikunja\Settings\AdminSection</admin-section>
+        <personal>OCA\Vikunja\Settings\Personal</personal>
+        <personal-section>OCA\Vikunja\Settings\PersonalSection</personal-section>
+    </settings>
+</info>
