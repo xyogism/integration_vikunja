@@ -8,7 +8,7 @@ Bring your self-hosted [Vikunja](https://vikunja.io) tasks into Nextcloud. This 
 - **Unified search** for Vikunja tasks and projects from the Nextcloud search bar.
 - **Calendar**: tasks with a due date, start date, or end date appear in a read-only Nextcloud calendar named “Vikunja tasks”.
 - **Link previews** when you paste a Vikunja task URL.
-- **Settings**: an admin default Vikunja URL, plus a personal URL and API token for each user.
+- **Settings**: an administrator sets the Vikunja URL. Each user saves their own API token.
 
 ## Screenshots
 
@@ -20,13 +20,14 @@ Screenshots from a throwaway Nextcloud 35 and Vikunja test instance:
 
 ![Read-only Vikunja tasks calendar in the Nextcloud Calendar app](img/screenshot-calendar.png)
 
-![Personal settings for the Vikunja server URL and API token](img/screenshot-settings.png)
+![Personal settings for the Vikunja API token](img/screenshot-settings.png)
 
 ## Requirements
 
 - Nextcloud 32 to 36. This release is tested on Nextcloud 35.
 - PHP 8.2 or newer. Nextcloud 35 itself requires PHP 8.3.
 - Vikunja 2.4 or newer, which provides the `/api/v2` HTTP API used by this app.
+- An `https` Vikunja URL.
 
 ## Installation
 
@@ -46,29 +47,25 @@ Publication on the Nextcloud App Store is planned after this first release. Unti
 
 ## Configuration
 
-### 1. Admin: default Vikunja URL
+### 1. Admin: Vikunja URL
 
-Open **Administration settings → Connected accounts → Vikunja integration** and set the default Vikunja server URL, for example `https://vikunja.example.com`.
+Open **Administration settings → Connected accounts → Vikunja integration** and set the Vikunja server URL, for example `https://vikunja.example.com`.
 
-Users inherit this URL unless they set their own.
+The URL must use `https`. Users cannot override it.
 
 ### 2. Private networks and tailnets
 
-Nextcloud blocks HTTP requests to local and private addresses unless an administrator opts in. This app does **not** pass flags that allow those requests by default.
+Nextcloud blocks HTTP requests to local and private addresses by default. This app leaves that protection in place for every host except the configured Vikunja endpoint.
 
-If Vikunja is only reachable on a private LAN, Docker network, or tailnet, add this to Nextcloud `config.php`:
+When Nextcloud requests the admin Vikunja URL, and that request is `https` with the same host and port, the app allows that one local address. A missing port means 443. Requests to any other host stay blocked. You do not need to change Nextcloud’s server-wide HTTP client settings for this.
 
-```php
-'allow_local_remote_servers' => true,
-```
+Redirects are not followed, so a response from the Vikunja host cannot send the API token to another address.
 
-Only enable that setting when you trust the Vikunja host. It applies to Nextcloud’s HTTP client generally, not only to this app.
-
-### 3. Personal: URL and API token
+### 3. Personal: API token
 
 Open **Personal settings → Connected accounts → Vikunja integration**:
 
-1. Confirm or override the Vikunja server URL.
+1. Check the Vikunja server URL set by the administrator.
 2. Paste a Vikunja API token.
 3. Optionally enable unified search. Search is off by default because the words you type are sent to your Vikunja server.
 
@@ -94,11 +91,13 @@ See [Vikunja API tokens](https://vikunja.io/docs/api-tokens/) and the [API v2 ov
 
 - Each user’s Vikunja token is stored encrypted at rest and is never written to logs by this app.
 - All Vikunja calls run on the Nextcloud server through Nextcloud’s HTTP client, with connect and request timeouts.
-- Server URLs must be `http` or `https`. Credentials in the URL, fragments, and other schemes are rejected.
+- The Vikunja URL is set by an administrator, must be `https`, and is stored with a normalized host. Credentials, query strings, fragments, `http`, and path tricks are rejected.
+- A user’s token is sent only to that stored URL. Link previews match a pasted URL only when its host and port equal the configured endpoint, then load the task by ID from the stored URL.
+- Redirects are rejected. Remote error bodies are not returned to the browser.
 - Task titles and descriptions are rendered as text in the dashboard widget.
 - Controller routes that change settings require CSRF protection.
 - Search is opt-in. When enabled, search terms leave Nextcloud and go to the configured Vikunja server.
-- Link previews fetch the matching task from Vikunja using the current user’s token.
+- Uninstalling the app deletes stored tokens, user preferences, and the admin Vikunja URL.
 
 ## Roadmap
 

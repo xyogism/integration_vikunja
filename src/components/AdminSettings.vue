@@ -10,15 +10,15 @@
 		</h2>
 		<div id="vikunja-content">
 			<NcNoteCard type="info">
-				{{ t('integration_vikunja', 'Set the default Vikunja server URL for this Nextcloud instance. Users can override it in their personal settings.') }}
+				{{ t('integration_vikunja', 'Set the Vikunja server URL for this Nextcloud instance. Users cannot change it. The URL must use https.') }}
 			</NcNoteCard>
-			<NcNoteCard type="warning">
-				{{ t('integration_vikunja', 'If Vikunja runs on a private network or tailnet, add allow_local_remote_servers to config.php. This app does not bypass Nextcloud local-address protections.') }}
+			<NcNoteCard type="info">
+				{{ t('integration_vikunja', 'If this Vikunja host resolves to a private address, Nextcloud allows requests only to this https host and port. Other local addresses stay blocked.') }}
 			</NcNoteCard>
 			<NcTextField
 				v-model="state.default_url"
 				class="input"
-				:label="t('integration_vikunja', 'Default Vikunja server URL')"
+				:label="t('integration_vikunja', 'Vikunja server URL')"
 				placeholder="https://vikunja.example.com"
 				@update:modelValue="onUrlChanged" />
 		</div>

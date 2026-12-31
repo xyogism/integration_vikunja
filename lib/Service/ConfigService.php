@@ -23,48 +23,48 @@ class ConfigService {
 	) {
 	}
 
-	public function getDefaultUrl(): string {
+	public function getServerUrl(): string {
 		$stored = $this->appConfig->getAppValueString('default_url');
 		return $this->urlValidator->normalize($stored) ?? '';
 	}
 
-	public function setDefaultUrl(string $url): bool {
+	public function getServerHost(): string {
+		$url = $this->getServerUrl();
+		if ($url === '') {
+			return '';
+		}
+		return $this->urlValidator->host($url) ?? '';
+	}
+
+	public function getServerPort(): int {
+		$url = $this->getServerUrl();
+		if ($url === '') {
+			return 443;
+		}
+		return $this->urlValidator->port($url) ?? 443;
+	}
+
+	public function setServerUrl(string $url): bool {
 		if (trim($url) === '') {
 			$this->appConfig->setAppValueString('default_url', '');
+			$this->appConfig->setAppValueString('default_host', '');
+			$this->appConfig->setAppValueString('default_port', '');
 			return true;
 		}
 		$normalized = $this->urlValidator->normalize($url);
-		if ($normalized === null) {
+		$host = $normalized !== null ? $this->urlValidator->host($normalized) : null;
+		$port = $normalized !== null ? $this->urlValidator->port($normalized) : null;
+		if ($normalized === null || $host === null || $port === null) {
 			return false;
 		}
 		$this->appConfig->setAppValueString('default_url', $normalized);
-		return true;
-	}
-
-	public function getUserUrl(string $userId): string {
-		$stored = $this->config->getUserValue($userId, Application::APP_ID, 'url');
-		$normalized = $this->urlValidator->normalize($stored);
-		if ($normalized !== null) {
-			return $normalized;
-		}
-		return $this->getDefaultUrl();
-	}
-
-	public function setUserUrl(string $userId, string $url): bool {
-		if (trim($url) === '') {
-			$this->config->deleteUserValue($userId, Application::APP_ID, 'url');
-			return true;
-		}
-		$normalized = $this->urlValidator->normalize($url);
-		if ($normalized === null) {
-			return false;
-		}
-		$this->config->setUserValue($userId, Application::APP_ID, 'url', $normalized);
+		$this->appConfig->setAppValueString('default_host', $host);
+		$this->appConfig->setAppValueString('default_port', (string)$port);
 		return true;
 	}
 
 	public function isConnected(string $userId): bool {
-		return $this->getUserUrl($userId) !== '' && $this->secretService->hasToken($userId);
+		return $this->getServerUrl() !== '' && $this->secretService->hasToken($userId);
 	}
 
 	public function isSearchEnabled(string $userId): bool {
@@ -98,5 +98,10 @@ class ConfigService {
 		foreach (['url', 'token', 'search_enabled', 'link_preview_enabled', 'user_name', 'user_displayname'] as $key) {
 			$this->config->deleteUserValue($userId, Application::APP_ID, $key);
 		}
+	}
+
+	public function deleteAllConfig(): void {
+		$this->config->deleteAppFromAllUsers(Application::APP_ID);
+		$this->appConfig->deleteAppValues();
 	}
 }

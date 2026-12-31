@@ -11,6 +11,7 @@ namespace OCA\Vikunja\Reference;
 
 use OCA\Vikunja\Service\ConfigService;
 use OCA\Vikunja\Service\DateParser;
+use OCA\Vikunja\Service\UrlValidator;
 use OCA\Vikunja\Service\VikunjaAPIService;
 use OCP\Collaboration\Reference\ADiscoverableReferenceProvider;
 use OCP\Collaboration\Reference\IReference;
@@ -26,6 +27,7 @@ class VikunjaTaskReferenceProvider extends ADiscoverableReferenceProvider {
 		private IL10N $l10n,
 		private IURLGenerator $urlGenerator,
 		private DateParser $dateParser,
+		private UrlValidator $urlValidator,
 		private ?string $userId,
 	) {
 	}
@@ -104,15 +106,25 @@ class VikunjaTaskReferenceProvider extends ADiscoverableReferenceProvider {
 		if ($this->userId === null) {
 			return null;
 		}
-		$base = rtrim($this->configService->getUserUrl($this->userId), '/');
-		if ($base === '') {
+		$base = $this->configService->getServerUrl();
+		if ($base === '' || !$this->urlValidator->matchesEndpoint($referenceText, $base)) {
 			return null;
 		}
-		$quoted = preg_quote($base, '/');
-		if (preg_match('/^' . $quoted . '\/tasks\/(\d+)(?:[\/?#].*)?$/', $referenceText, $matches) !== 1) {
+
+		$path = parse_url($referenceText, PHP_URL_PATH);
+		$basePath = parse_url($base, PHP_URL_PATH);
+		if (!is_string($path)) {
 			return null;
 		}
-		return (int)$matches[1];
+		$prefix = (is_string($basePath) ? rtrim($basePath, '/') : '') . '/tasks/';
+		if (!str_starts_with($path, $prefix)) {
+			return null;
+		}
+		$taskId = substr($path, strlen($prefix));
+		if (preg_match('/^[1-9][0-9]*$/', $taskId) !== 1) {
+			return null;
+		}
+		return (int)$taskId;
 	}
 
 	#[\Override]

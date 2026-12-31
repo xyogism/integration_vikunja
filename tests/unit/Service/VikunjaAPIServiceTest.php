@@ -25,7 +25,7 @@ use Psr\Log\LoggerInterface;
 
 class VikunjaAPIServiceTest extends TestCase {
 
-	public function testMapTaskEscapesNothingButNormalizesFields(): void {
+	public function testMapTaskBuildsLinksFromTheAdminUrl(): void {
 		$service = $this->service();
 		$mapped = $service->mapTask('alice', [
 			'id' => 9,
@@ -45,11 +45,11 @@ class VikunjaAPIServiceTest extends TestCase {
 
 	public function testRejectsPathTraversalInEndpoint(): void {
 		$service = $this->service();
-		$result = $service->request('https://vikunja.example.com', 'tk_test', '../admin');
+		$result = $service->request('tk_test', '../admin');
 		$this->assertSame(400, $result['status']);
 	}
 
-	public function testGetUsesReadOnlyClientOptions(): void {
+	public function testMatchingHttpsHostAllowsLocalAddressAndDisablesRedirects(): void {
 		$client = $this->createMock(IClient::class);
 		$response = $this->createMock(IResponse::class);
 		$response->method('getStatusCode')->willReturn(200);
@@ -60,7 +60,8 @@ class VikunjaAPIServiceTest extends TestCase {
 			->with(
 				'https://vikunja.example.com/api/v2/user',
 				$this->callback(function (array $options): bool {
-					return ($options['nextcloud']['allow_local_address'] ?? true) === false
+					return ($options['nextcloud']['allow_local_address'] ?? false) === true
+						&& ($options['allow_redirects'] ?? true) === false
 						&& ($options['timeout'] ?? 0) === 15
 						&& str_starts_with((string)($options['headers']['Authorization'] ?? ''), 'Bearer ');
 				}),
@@ -68,18 +69,61 @@ class VikunjaAPIServiceTest extends TestCase {
 			->willReturn($response);
 
 		$service = $this->service($client);
-		$result = $service->probeConnection('alice', 'https://vikunja.example.com', 'tk_test');
+		$result = $service->probeConnection('alice', 'tk_test');
 		$this->assertTrue($result['ok']);
 		$this->assertSame('alice', $result['user_name']);
 	}
 
-	private function service(?IClient $client = null): VikunjaAPIService {
+	public function testNonMatchingHostDoesNotAllowLocalAddress(): void {
+		$service = $this->service();
+		$options = $service->requestOptions('https://127.0.0.1/api/v2/user', 'tk_test');
+		$this->assertFalse($options['nextcloud']['allow_local_address']);
+		$this->assertFalse($options['allow_redirects']);
+
+		$portMismatch = $service->requestOptions('https://vikunja.example.com:8443/api/v2/user', 'tk_test');
+		$this->assertFalse($portMismatch['nextcloud']['allow_local_address']);
+	}
+
+	public function testRedirectIsNotFollowedAndIsAnError(): void {
+		$client = $this->createMock(IClient::class);
+		$response = $this->createMock(IResponse::class);
+		$response->method('getStatusCode')->willReturn(302);
+		$response->method('getBody')->willReturn('redirect-body-must-not-leak');
+
+		$client->expects($this->once())
+			->method('get')
+			->with(
+				'https://vikunja.example.com/api/v2/user',
+				$this->callback(static fn (array $options): bool => ($options['allow_redirects'] ?? true) === false),
+			)
+			->willReturn($response);
+
+		$service = $this->service($client);
+		$result = $service->request('tk_test', 'user');
+		$this->assertSame(302, $result['status']);
+		$this->assertSame('Vikunja returned an unexpected redirect', $result['error']);
+		$this->assertStringNotContainsString('redirect-body-must-not-leak', (string)$result['error']);
+	}
+
+	public function testRemoteErrorBodyIsNotReturned(): void {
+		$client = $this->createMock(IClient::class);
+		$response = $this->createMock(IResponse::class);
+		$response->method('getStatusCode')->willReturn(500);
+		$response->method('getBody')->willReturn('{"message":"secret-remote-detail"}');
+		$client->method('get')->willReturn($response);
+
+		$service = $this->service($client);
+		$result = $service->request('tk_test', 'user');
+		$this->assertSame('Vikunja returned an error', $result['error']);
+		$this->assertStringNotContainsString('secret-remote-detail', (string)$result['error']);
+	}
+
+	private function service(?IClient $client = null, string $serverUrl = 'https://vikunja.example.com'): VikunjaAPIService {
 		$config = $this->createMock(IConfig::class);
 		$appConfig = $this->createMock(IAppConfig::class);
-		$appConfig->method('getAppValueString')->willReturn('');
-		$config->method('getUserValue')->willReturnCallback(function (string $userId, string $app, string $key) {
-			return $key === 'url' ? 'https://vikunja.example.com' : '';
-		});
+		$appConfig->method('getAppValueString')->willReturnCallback(
+			static fn (string $key): string => $key === 'default_url' ? $serverUrl : '',
+		);
 
 		$secret = $this->createMock(SecretService::class);
 		$secret->method('getEncryptedUserValue')->willReturn('tk_test');
@@ -97,6 +141,7 @@ class VikunjaAPIServiceTest extends TestCase {
 			$configService,
 			$secret,
 			new DateParser(),
+			new UrlValidator(),
 			$this->createMock(LoggerInterface::class),
 			$l10n,
 			$clientService,

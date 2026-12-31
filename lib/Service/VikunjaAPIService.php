@@ -36,6 +36,7 @@ class VikunjaAPIService {
 		private ConfigService $configService,
 		private SecretService $secretService,
 		private DateParser $dateParser,
+		private UrlValidator $urlValidator,
 		private LoggerInterface $logger,
 		private IL10N $l10n,
 		IClientService $clientService,
@@ -46,14 +47,14 @@ class VikunjaAPIService {
 	/**
 	 * @return array{ok: bool, user_name?: string, user_displayname?: string, error?: string}
 	 */
-	public function probeConnection(string $userId, ?string $url = null, ?string $token = null): array {
-		$baseUrl = $url ?? $this->configService->getUserUrl($userId);
+	public function probeConnection(string $userId, ?string $token = null): array {
+		$baseUrl = $this->configService->getServerUrl();
 		$accessToken = $token ?? $this->secretService->getEncryptedUserValue($userId, 'token');
 		if ($baseUrl === '' || $accessToken === '') {
 			return ['ok' => false, 'error' => $this->l10n->t('Vikunja is not configured')];
 		}
 
-		$user = $this->request($baseUrl, $accessToken, 'user');
+		$user = $this->request($accessToken, 'user');
 		if (isset($user['error'])) {
 			return ['ok' => false, 'error' => (string)$user['error']];
 		}
@@ -186,11 +187,11 @@ class VikunjaAPIService {
 	}
 
 	public function taskUrl(string $userId, int $taskId): string {
-		return rtrim($this->configService->getUserUrl($userId), '/') . '/tasks/' . $taskId;
+		return rtrim($this->configService->getServerUrl(), '/') . '/tasks/' . $taskId;
 	}
 
 	public function projectUrl(string $userId, int $projectId): string {
-		return rtrim($this->configService->getUserUrl($userId), '/') . '/projects/' . $projectId;
+		return rtrim($this->configService->getServerUrl(), '/') . '/projects/' . $projectId;
 	}
 
 	/**
@@ -285,49 +286,52 @@ class VikunjaAPIService {
 	 * @return array<string, mixed>
 	 */
 	private function requestForUser(string $userId, string $endpoint, array $query = []): array {
-		$baseUrl = $this->configService->getUserUrl($userId);
 		$token = $this->secretService->getEncryptedUserValue($userId, 'token');
-		if ($baseUrl === '' || $token === '') {
+		if ($this->configService->getServerUrl() === '' || $token === '') {
 			return ['error' => $this->l10n->t('Vikunja is not configured')];
 		}
-		return $this->request($baseUrl, $token, $endpoint, $query);
+		return $this->request($token, $endpoint, $query);
 	}
 
 	/**
 	 * GET a Vikunja API v2 endpoint. Write methods are intentionally absent.
+	 * The request URL is always built from the admin Vikunja URL.
 	 *
 	 * @param array<string, scalar> $query
 	 * @return array<string, mixed>
 	 */
-	public function request(string $baseUrl, string $token, string $endpoint, array $query = []): array {
+	public function request(string $token, string $endpoint, array $query = []): array {
 		if (preg_match('~[#?]|\\\\|(^|/)(\.|%2e){2}(/|$)~i', $endpoint) === 1) {
 			return ['error' => $this->l10n->t('Invalid Vikunja API path'), 'status' => 400];
 		}
 
+		$baseUrl = $this->configService->getServerUrl();
+		if ($baseUrl === '' || $token === '') {
+			return ['error' => $this->l10n->t('Vikunja is not configured'), 'status' => 400];
+		}
+
 		$url = rtrim($baseUrl, '/') . '/api/v2/' . ltrim($endpoint, '/');
+		if (!$this->urlValidator->matchesEndpoint($url, $baseUrl)) {
+			return ['error' => $this->l10n->t('Could not reach Vikunja'), 'status' => 400];
+		}
 		if ($query !== []) {
 			$url .= '?' . http_build_query($query);
 		}
 
 		try {
-			$response = $this->client->get($url, [
-				'timeout' => self::TIMEOUT,
-				'connect_timeout' => self::CONNECT_TIMEOUT,
-				'headers' => [
-					'Accept' => 'application/json',
-					'Authorization' => 'Bearer ' . $token,
-					'User-Agent' => 'Nextcloud Vikunja integration',
-				],
-				'nextcloud' => [
-					'allow_local_address' => false,
-				],
-			]);
+			$response = $this->client->get($url, $this->requestOptions($url, $token));
 			$status = $response->getStatusCode();
+			if ($status >= 300 && $status < 400) {
+				return [
+					'error' => $this->l10n->t('Vikunja returned an unexpected redirect'),
+					'status' => $status,
+				];
+			}
 			$body = (string)$response->getBody();
 			$decoded = json_decode($body, true);
 			if ($status >= 400) {
 				return [
-					'error' => $this->errorMessage($decoded, $status),
+					'error' => $this->errorMessage($status),
 					'status' => $status,
 				];
 			}
@@ -343,17 +347,34 @@ class VikunjaAPIService {
 	}
 
 	/**
-	 * @param mixed $decoded
+	 * Local-address access is granted only for an https request whose host and
+	 * port match the admin Vikunja URL. Redirects stay disabled because
+	 * Nextcloud skips its redirect and DNS checks once local access is allowed.
+	 *
+	 * @return array<string, mixed>
 	 */
-	private function errorMessage(mixed $decoded, int $status): string {
-		if (is_array($decoded)) {
-			if (isset($decoded['detail']) && is_string($decoded['detail'])) {
-				return $decoded['detail'];
-			}
-			if (isset($decoded['message']) && is_string($decoded['message'])) {
-				return $decoded['message'];
-			}
-		}
+	public function requestOptions(string $requestUrl, string $token): array {
+		$configured = $this->configService->getServerUrl();
+		$allowLocal = $configured !== ''
+			&& str_starts_with(strtolower($requestUrl), 'https://')
+			&& $this->urlValidator->matchesEndpoint($requestUrl, $configured);
+
+		return [
+			'timeout' => self::TIMEOUT,
+			'connect_timeout' => self::CONNECT_TIMEOUT,
+			'allow_redirects' => false,
+			'headers' => [
+				'Accept' => 'application/json',
+				'Authorization' => 'Bearer ' . $token,
+				'User-Agent' => 'Nextcloud Vikunja integration',
+			],
+			'nextcloud' => [
+				'allow_local_address' => $allowLocal,
+			],
+		];
+	}
+
+	private function errorMessage(int $status): string {
 		if ($status === 401 || $status === 403) {
 			return $this->l10n->t('Vikunja rejected the API token');
 		}

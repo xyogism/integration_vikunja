@@ -61,7 +61,7 @@ class VikunjaWidget implements IWidget, IIconWidget {
 		if ($this->userId === null) {
 			return $this->urlGenerator->linkToRouteAbsolute('settings.PersonalSettings.index', ['section' => 'connected-accounts']);
 		}
-		$url = $this->configService->getUserUrl($this->userId);
+		$url = $this->configService->getServerUrl();
 		if ($url !== '') {
 			return $url;
 		}
@@ -73,7 +73,7 @@ class VikunjaWidget implements IWidget, IIconWidget {
 		$connected = $this->userId !== null && $this->configService->isConnected($this->userId);
 		$this->initialStateService->provideInitialState('dashboard-config', [
 			'connected' => $connected,
-			'vikunja_url' => $this->userId !== null ? $this->configService->getUserUrl($this->userId) : '',
+			'vikunja_url' => $this->configService->getServerUrl(),
 			'settings_url' => $this->urlGenerator->linkToRoute('settings.PersonalSettings.index', ['section' => 'connected-accounts']),
 		]);
 		Util::addScript(Application::APP_ID, Application::APP_ID . '-dashboard');

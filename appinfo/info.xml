@@ -36,6 +36,11 @@ This first release never writes to Vikunja. Each user stores a Vikunja API token
         <php min-version="8.2"/>
         <nextcloud min-version="32" max-version="36"/>
     </dependencies>
+    <repair-steps>
+        <uninstall>
+            <step>OCA\Vikunja\Migration\UninstallDropConfig</step>
+        </uninstall>
+    </repair-steps>
     <settings>
         <admin>OCA\Vikunja\Settings\Admin</admin>
         <admin-section>OCA\Vikunja\Settings\AdminSection</admin-section>

@@ -18,12 +18,12 @@
 					{{ t('integration_vikunja', 'How to create a Vikunja API token') }}
 				</a>
 			</NcNoteCard>
-			<NcTextField
-				v-model="state.url"
-				class="input"
-				:label="t('integration_vikunja', 'Vikunja server URL')"
-				:placeholder="state.default_url || 'https://vikunja.example.com'"
-				@update:modelValue="onUrlChanged" />
+			<p v-if="state.url" class="server-url">
+				{{ t('integration_vikunja', 'Vikunja server') }}: {{ state.url }}
+			</p>
+			<NcNoteCard v-else type="warning">
+				{{ t('integration_vikunja', 'An administrator must set the Vikunja server URL before you can connect.') }}
+			</NcNoteCard>
 			<div v-if="!connected" class="column">
 				<NcTextField
 					id="vikunja-token"
@@ -96,7 +96,6 @@ export default {
 	data() {
 		const state = loadState('integration_vikunja', 'user-config', {
 			url: '',
-			default_url: '',
 			token: '',
 			token_saved: false,
 			user_name: '',
@@ -108,7 +107,6 @@ export default {
 			state,
 			tokenInput: '',
 			loading: false,
-			urlTimer: null,
 			tokenDocsUrl: 'https://vikunja.io/docs/api-tokens/',
 		}
 	},
@@ -126,13 +124,6 @@ export default {
 	},
 
 	methods: {
-		onUrlChanged() {
-			clearTimeout(this.urlTimer)
-			this.urlTimer = setTimeout(() => {
-				this.saveOptions({ url: this.state.url })
-			}, 800)
-		},
-
 		onCheckboxChanged(newValue, key) {
 			this.state[key] = newValue
 			this.saveOptions({ [key]: newValue ? '1' : '0' })
@@ -141,7 +132,6 @@ export default {
 		async connect() {
 			this.loading = true
 			await this.saveOptions({
-				url: this.state.url,
 				token: this.tokenInput,
 			})
 			this.tokenInput = ''
@@ -186,6 +176,10 @@ export default {
 	display: flex;
 	flex-direction: column;
 	gap: 12px;
+}
+
+.server-url {
+	margin: 0;
 }
 
 .column {

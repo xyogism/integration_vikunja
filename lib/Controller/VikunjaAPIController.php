@@ -51,7 +51,7 @@ class VikunjaAPIController extends Controller {
 
 		return new DataResponse([
 			'connected' => $this->configService->isConnected($this->userId),
-			'url' => $this->configService->getUserUrl($this->userId),
+			'url' => $this->configService->getServerUrl(),
 			'user_name' => $this->configService->getUserName($this->userId),
 			'user_displayname' => $this->configService->getUserDisplayName($this->userId),
 		]);

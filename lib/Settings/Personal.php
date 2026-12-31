@@ -31,8 +31,7 @@ class Personal implements ISettings {
 		$userId = (string)$this->userId;
 		$tokenSaved = $this->secretService->hasToken($userId);
 		$this->initialStateService->provideInitialState('user-config', [
-			'url' => $this->configService->getUserUrl($userId),
-			'default_url' => $this->configService->getDefaultUrl(),
+			'url' => $this->configService->getServerUrl(),
 			'token' => $tokenSaved ? 'dummyToken' : '',
 			'token_saved' => $tokenSaved,
 			'user_name' => $this->configService->getUserName($userId),

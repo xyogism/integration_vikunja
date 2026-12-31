@@ -26,7 +26,7 @@ class Admin implements ISettings {
 	#[\Override]
 	public function getForm(): TemplateResponse {
 		$this->initialStateService->provideInitialState('admin-config', [
-			'default_url' => $this->configService->getDefaultUrl(),
+			'default_url' => $this->configService->getServerUrl(),
 		]);
 		return new TemplateResponse(Application::APP_ID, 'adminSettings');
 	}

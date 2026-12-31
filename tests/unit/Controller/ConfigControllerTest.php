@@ -12,7 +12,6 @@ namespace OCA\Vikunja\Tests\Unit\Controller;
 use OCA\Vikunja\Controller\ConfigController;
 use OCA\Vikunja\Service\ConfigService;
 use OCA\Vikunja\Service\SecretService;
-use OCA\Vikunja\Service\UrlValidator;
 use OCA\Vikunja\Service\VikunjaAPIService;
 use OCP\AppFramework\Http;
 use OCP\IConfig;
@@ -27,18 +26,25 @@ class ConfigControllerTest extends TestCase {
 		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
 	}
 
-	public function testRejectsInvalidUrl(): void {
-		$configService = $this->createMock(ConfigService::class);
-		$configService->method('setUserUrl')->willReturn(false);
-		$controller = $this->controller($configService);
-		$response = $controller->setConfig(['url' => 'javascript:alert(1)']);
+	public function testRejectsPerUserUrl(): void {
+		$controller = $this->controller();
+		$response = $controller->setConfig(['url' => 'https://evil.example']);
 		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		$this->assertSame('invalid_setting', $response->getData()['error']);
 	}
 
-	public function testDoesNotReturnRawToken(): void {
+	public function testAdminRejectsHttpUrl(): void {
 		$configService = $this->createMock(ConfigService::class);
-		$configService->method('setUserUrl')->willReturn(true);
-		$configService->method('getUserUrl')->willReturn('https://vikunja.example.com');
+		$configService->method('setServerUrl')->willReturn(false);
+		$controller = $this->controller($configService);
+		$response = $controller->setAdminConfig(['default_url' => 'http://vikunja.example.com']);
+		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		$this->assertSame('invalid_url', $response->getData()['error']);
+	}
+
+	public function testDoesNotReturnRawTokenOrRemoteError(): void {
+		$configService = $this->createMock(ConfigService::class);
+		$configService->method('getServerUrl')->willReturn('https://vikunja.example.com');
 		$configService->method('getUserName')->willReturn('alice');
 		$configService->method('getUserDisplayName')->willReturn('Alice');
 
@@ -54,13 +60,23 @@ class ConfigControllerTest extends TestCase {
 
 		$controller = $this->controller($configService, $secret, $api);
 		$response = $controller->setConfig([
-			'url' => 'https://vikunja.example.com',
 			'token' => 'tk_secret',
 		]);
 		$data = $response->getData();
 		$this->assertIsArray($data);
 		$this->assertArrayNotHasKey('token', $data);
 		$this->assertTrue($data['token_saved']);
+
+		$failingApi = $this->createMock(VikunjaAPIService::class);
+		$failingApi->method('probeConnection')->willReturn([
+			'ok' => false,
+			'error' => 'secret-remote-detail',
+		]);
+		$failed = $this->controller($configService, $secret, $failingApi)->setConfig([
+			'token' => 'tk_secret',
+		]);
+		$this->assertSame(Http::STATUS_BAD_REQUEST, $failed->getStatus());
+		$this->assertSame('connection_failed', $failed->getData()['error']);
 	}
 
 	private function controller(
@@ -75,7 +91,6 @@ class ConfigControllerTest extends TestCase {
 			$configService ?? $this->createMock(ConfigService::class),
 			$secret ?? $this->createMock(SecretService::class),
 			$api ?? $this->createMock(VikunjaAPIService::class),
-			new UrlValidator(),
 			'alice',
 		);
 	}
