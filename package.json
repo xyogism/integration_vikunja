@@ -1,0 +1,45 @@
+{
+  "name": "integration_vikunja",
+  "version": "1.0.0",
+  "description": "Vikunja integration for Nextcloud",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "NODE_ENV=production vite --mode production build",
+    "dev": "NODE_ENV=development vite --mode development build",
+    "watch": "NODE_ENV=development vite --mode development build --watch",
+    "lint": "eslint src",
+    "lint:fix": "eslint src --fix"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xyogism/integration_vikunja"
+  },
+  "license": "AGPL-3.0",
+  "bugs": {
+    "url": "https://github.com/xyogism/integration_vikunja/issues"
+  },
+  "homepage": "https://github.com/xyogism/integration_vikunja",
+  "browserslist": [
+    "extends @nextcloud/browserslist-config"
+  ],
+  "engines": {
+    "node": "^20.0.0 || ^22.0.0 || ^24.0.0",
+    "npm": "^10.0.0 || ^11.0.0"
+  },
+  "dependencies": {
+    "@nextcloud/axios": "^2.5.1",
+    "@nextcloud/dialogs": "^7.1.0",
+    "@nextcloud/initial-state": "^3.0.0",
+    "@nextcloud/l10n": "^3.2.0",
+    "@nextcloud/router": "^3.0.1",
+    "@nextcloud/vue": "^9.2.0",
+    "vue": "^3.5.13",
+    "vue-material-design-icons": "^5.3.1"
+  },
+  "devDependencies": {
+    "@nextcloud/browserslist-config": "^3.0.1",
+    "@nextcloud/eslint-config": "^9.0.1",
+    "@nextcloud/vite-config": "^2.5.2"
+  }
+}

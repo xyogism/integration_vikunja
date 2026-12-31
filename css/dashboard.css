@@ -1,0 +1,12 @@
+/* SPDX-FileCopyrightText: 2026 xela sioul and integration_vikunja contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+.icon-vikunja {
+	background-image: url('../img/app.svg');
+	background-size: 16px 16px;
+}
+
+body.theme--dark .icon-vikunja,
+body[data-theme-dark] .icon-vikunja {
+	background-image: url('../img/app-dark.svg');
+}

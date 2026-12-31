@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 xela sioul and integration_vikunja contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+name: Lint info.xml
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  xml-linters:
+    runs-on: ubuntu-latest
+    name: info.xml lint
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+      - name: Install xmllint
+        run: sudo apt-get update && sudo apt-get install -y libxml2-utils
+      - name: Download schema
+        run: wget https://raw.githubusercontent.com/nextcloud/appstore/880b82a0d866e5e48537937d081e831439d2e531/nextcloudappstore/api/v1/release/info.xsd
+      - name: Lint info.xml
+        run: xmllint --schema ./info.xsd ./appinfo/info.xml --noout

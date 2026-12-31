@@ -1,0 +1,39 @@
+{
+	"name": "xyogism/integration_vikunja",
+	"description": "Nextcloud integration for Vikunja",
+	"license": "AGPL-3.0-or-later",
+	"authors": [
+		{
+			"name": "xela sioul"
+		}
+	],
+	"require": {
+		"php": "^8.2"
+	},
+	"require-dev": {
+		"nextcloud/ocp": "^35.0",
+		"phpunit/phpunit": "^11.5",
+		"sabre/vobject": "^4.5",
+		"vimeo/psalm": "6.4.*"
+	},
+	"scripts": {
+		"lint": "find . -name \\*.php -not -path './vendor*' -not -path './node_modules*' -print0 | xargs -0 -n1 php -l",
+		"psalm": "psalm --no-cache",
+		"test:unit": "phpunit -c tests/phpunit.xml --no-coverage"
+	},
+	"config": {
+		"optimize-autoloader": true,
+		"platform": {
+			"php": "8.3.0"
+		},
+		"allow-plugins": {
+			"composer/package-versions-deprecated": true
+		}
+	},
+	"autoload-dev": {
+		"psr-4": {
+			"OCA\\Vikunja\\": "lib/",
+			"OCA\\Vikunja\\Tests\\Unit\\": "tests/unit/"
+		}
+	}
+}
